@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { INITIAL_CURRICULUM, CURRICULUM_METADATA, type CurriculumUnit } from '../src/data/curriculum';
 import { INITIAL_QUESTIONS, type QuestionRecord } from '../src/data/questions';
 import type { UserRole } from './auth';
+import { getSupabaseServerClient, isSupabaseConfigured } from '../src/lib/supabase';
 
 export interface UserAccount {
   id: string;
@@ -109,7 +110,10 @@ export interface ChemVerseDatabase {
   translationReviews: TranslationReviewItem[];
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const IS_SERVERLESS = Boolean(
+  process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.NETLIFY
+);
+const DATA_DIR = IS_SERVERLESS ? '/tmp/chemverse-data' : path.resolve(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'chemverse-db.json');
 
 function createInitialDb(): ChemVerseDatabase {
@@ -276,13 +280,27 @@ function createInitialDb(): ChemVerseDatabase {
 }
 
 let cachedDb: ChemVerseDatabase | null = null;
+let supabasePersistenceActive = false;
+let supabaseWarningLogged = false;
 
-export function getDb(): ChemVerseDatabase {
-  if (cachedDb) return cachedDb;
+function writeLocalFile(): void {
+  if (!cachedDb) return;
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
+    const tmpPath = `${DB_PATH}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(cachedDb, null, 2), 'utf8');
+    fs.renameSync(tmpPath, DB_PATH);
+  } catch (err) {
+    if (!IS_SERVERLESS) {
+      console.warn('Unable to write local ChemVerse DB file:', err);
+    }
+  }
+}
+
+function readLocalFileOrInit(): ChemVerseDatabase {
+  try {
     if (fs.existsSync(DB_PATH)) {
       const raw = fs.readFileSync(DB_PATH, 'utf8');
       cachedDb = JSON.parse(raw) as ChemVerseDatabase;
@@ -292,18 +310,94 @@ export function getDb(): ChemVerseDatabase {
     console.warn('Initializing fresh ChemVerse local DB store:', err);
   }
   cachedDb = createInitialDb();
-  saveDb();
+  writeLocalFile();
   return cachedDb;
 }
 
-export function saveDb(): void {
-  if (!cachedDb) return;
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+export async function refreshDb(): Promise<ChemVerseDatabase> {
+  const supabase = getSupabaseServerClient();
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('chemverse_app_state')
+        .select('data')
+        .eq('id', 'main')
+        .maybeSingle();
+
+      if (!error) {
+        supabasePersistenceActive = true;
+        if (data?.data) {
+          cachedDb = data.data as ChemVerseDatabase;
+          return cachedDb;
+        }
+        // First boot with empty table: seed initial state
+        cachedDb = createInitialDb();
+        await supabase.from('chemverse_app_state').upsert({
+          id: 'main',
+          data: cachedDb,
+          updated_at: new Date().toISOString(),
+        });
+        return cachedDb;
+      }
+
+      if (!supabaseWarningLogged) {
+        supabaseWarningLogged = true;
+        console.warn(
+          'Supabase configured but chemverse_app_state query failed (run supabase/migrations/002_vercel_app_persistence.sql):',
+          error.message
+        );
+      }
+      supabasePersistenceActive = false;
+    } catch (err) {
+      if (!supabaseWarningLogged) {
+        supabaseWarningLogged = true;
+        console.warn('Supabase refresh error, falling back to local store:', err);
+      }
+      supabasePersistenceActive = false;
+    }
+  } else {
+    supabasePersistenceActive = false;
   }
-  const tmpPath = `${DB_PATH}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(cachedDb, null, 2), 'utf8');
-  fs.renameSync(tmpPath, DB_PATH);
+
+  return cachedDb ?? readLocalFileOrInit();
+}
+
+export function getDb(): ChemVerseDatabase {
+  if (cachedDb) return cachedDb;
+  return readLocalFileOrInit();
+}
+
+export async function saveDb(): Promise<void> {
+  if (!cachedDb) return;
+  writeLocalFile();
+
+  const supabase = getSupabaseServerClient();
+  if (supabase && (supabasePersistenceActive || isSupabaseConfigured())) {
+    try {
+      const { error } = await supabase.from('chemverse_app_state').upsert({
+        id: 'main',
+        data: cachedDb,
+        updated_at: new Date().toISOString(),
+      });
+      if (!error) {
+        supabasePersistenceActive = true;
+      } else if (!supabaseWarningLogged) {
+        supabaseWarningLogged = true;
+        console.warn('Supabase saveDb skipped (run 002_vercel_app_persistence.sql):', error.message);
+      }
+    } catch (err) {
+      if (!supabaseWarningLogged) {
+        supabaseWarningLogged = true;
+        console.warn('Supabase saveDb error:', err);
+      }
+    }
+  }
+}
+
+export function getStorageMode(): string {
+  if (supabasePersistenceActive) return 'supabase-postgres';
+  if (IS_SERVERLESS) return 'ephemeral-tmp';
+  return 'local-persistent';
 }
 
 export function generateId(prefix: string): string {

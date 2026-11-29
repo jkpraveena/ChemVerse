@@ -33,8 +33,19 @@ npm start         # Runs Express server in production mode
 ## Environment Variables (`.env`)
 
 - `GEMINI_API_KEY` *(optional)*: Enables the server-side ChemMentor AI assistant. Without it, all other modules and simulations operate completely offline.
-- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` *(optional)*: When connecting to a live Supabase PostgreSQL instance, apply `supabase/migrations/001_initial_schema.sql` and `supabase/seed.sql` via the Supabase SQL Editor or CLI.
-- `SESSION_SECRET` *(optional)*: Signing secret for server-issued Bearer session tokens (defaults to an ephemeral random secret in dev).
+- `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` *(optional locally, recommended for Vercel)*: Connects ChemVerse to Supabase PostgreSQL for persistent classroom/quiz/lab storage across serverless deployments.
+- `SESSION_SECRET` *(recommended in production)*: Signing secret for server-issued Bearer session tokens (32+ characters).
+
+## Deploying to Vercel + Supabase (GitHub Auto-Deploy)
+
+The repo includes `vercel.json`, `api/index.ts`, and `supabase/migrations/002_vercel_app_persistence.sql` so pushing to GitHub deploys both the Vite frontend and `/api/*` serverless backend automatically:
+
+1. In Supabase **SQL Editor**, run:
+   - `supabase/migrations/001_initial_schema.sql`
+   - `supabase/migrations/002_vercel_app_persistence.sql`
+   - `supabase/seed.sql`
+2. Import your GitHub repo in **Vercel** (`Framework Preset: Vite`, `Build Command: npm run build`, `Output Directory: dist`).
+3. Add `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET`, and optionally `GEMINI_API_KEY` in Vercel **Environment Variables** and deploy.
 
 ## Pre-Seeded Demo Accounts
 

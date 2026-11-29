@@ -19,9 +19,16 @@ export interface AuthenticatedRequest extends Request {
 const EPHEMERAL_SECRET = crypto.randomBytes(32).toString('hex');
 
 function getSigningKey(): string {
-  return process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16
-    ? process.env.SESSION_SECRET
-    : EPHEMERAL_SECRET;
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
+    return process.env.SESSION_SECRET;
+  }
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.SUPABASE_SERVICE_ROLE_KEY.length >= 16) {
+    return crypto
+      .createHmac('sha256', process.env.SUPABASE_SERVICE_ROLE_KEY)
+      .update('chemverse-session-signing-v1')
+      .digest('hex');
+  }
+  return EPHEMERAL_SECRET;
 }
 
 export function hashPassword(password: string): string {
