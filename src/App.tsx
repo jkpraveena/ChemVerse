@@ -4,6 +4,7 @@
  */
 
 import React from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { AppProvider, useApp } from './context/AppContext';
 import { AppShell } from './components/AppShell';
 import { AuthModal } from './components/AuthModal';
@@ -54,6 +55,7 @@ export default function App() {
         <ActiveRouteView />
       </AppShell>
       <AuthModal />
+      <Analytics />
     </AppProvider>
   );
 }
