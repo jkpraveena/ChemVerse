@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import katex from 'katex';
 import {
   balanceChemicalEquation,
   calculateActivationEnergyFromTwoTemps,
@@ -19,6 +20,7 @@ import {
   calculateTitrationPH,
   calculateWeakAcidPH,
   ELEMENTS,
+  formatFormulaToLatex,
   generateTitrationCurve,
   getElectronConfiguration,
   getEquivalencePoints,
@@ -95,6 +97,31 @@ describe('chemistry-core: formula parser & equation balancing', () => {
     const bad = balanceChemicalEquation('H2 + O2 -> CO2');
     expect(bad.valid).toBe(false);
     expect(bad.error).toBeTruthy();
+    expect(bad.equationLatex).toBe('');
+  });
+
+  it('generates valid KaTeX equationLatex for both subscripts and ionic charges', () => {
+    const molecular = balanceChemicalEquation('Fe + O2 -> Fe2O3');
+    expect(molecular.equationLatex).toContain('\\mathrm{Fe}_{2}\\mathrm{O}_{3}');
+    expect(() => katex.renderToString(molecular.equationLatex, { displayMode: true, throwOnError: true })).not.toThrow();
+
+    const redox = balanceChemicalEquation('MnO4^- + Fe^2+ + H+ -> Mn^2+ + Fe^3+ + H2O');
+    expect(redox.equationLatex).toContain('\\mathrm{MnO}_{4}^{-}');
+    expect(redox.equationLatex).toContain('\\mathrm{Fe}^{2+}');
+    expect(redox.equationLatex).toContain('\\mathrm{H}^{+}');
+    expect(redox.equationLatex).toContain('\\mathrm{Mn}^{2+}');
+    expect(redox.equationLatex).toContain('\\mathrm{Fe}^{3+}');
+    expect(redox.equationLatex).toContain('\\mathrm{H}_{2}\\mathrm{O}');
+    const rendered = katex.renderToString(redox.equationLatex, { displayMode: true, throwOnError: true });
+    expect(rendered).not.toContain('katex-error');
+
+    const dichromate = balanceChemicalEquation('Cr2O7^2- + Fe^2+ + H+ -> Cr^3+ + Fe^3+ + H2O');
+    expect(dichromate.equationLatex).toContain('\\mathrm{Cr}_{2}\\mathrm{O}_{7}^{2-}');
+    expect(() => katex.renderToString(dichromate.equationLatex, { displayMode: true, throwOnError: true })).not.toThrow();
+
+    const hydrate = parseChemicalFormula('CuSO4.5H2O');
+    expect(formatFormulaToLatex(hydrate)).toBe('\\mathrm{CuSO}_{4}\\cdot 5\\,\\mathrm{H}_{2}\\mathrm{O}');
+    expect(() => katex.renderToString(formatFormulaToLatex(hydrate), { throwOnError: true })).not.toThrow();
   });
 });
 

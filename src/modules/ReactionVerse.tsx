@@ -21,20 +21,6 @@ export const ReactionVerse: React.FC = () => {
 
   const result = useMemo(() => balanceChemicalEquation(equationInput), [equationInput]);
 
-  const latexBalanced = useMemo(() => {
-    if (!result.valid) return '';
-    const formatLatexTerm = (coeff: number, formula: string) => {
-      const clean = formula
-        .replace(/\^(\d*[+-])/g, '^{$1}')
-        .replace(/([A-Za-z)\]])(\d+)/g, '$1_{$2}')
-        .replace(/([+-])$/, '^{$1}');
-      return `${coeff === 1 ? '' : `${coeff}\\,`}\\text{${clean}}`;
-    };
-    const left = result.reactants.map((r) => formatLatexTerm(r.coefficient, r.formula)).join(' + ');
-    const right = result.products.map((p) => formatLatexTerm(p.coefficient, p.formula)).join(' + ');
-    return `${left} \\longrightarrow ${right}`;
-  }, [result]);
-
   const filteredReactions = SYLLABUS_REACTIONS.filter((r) =>
     classFilter === 'all' ? true : String(r.classLevel) === classFilter
   );
@@ -115,7 +101,7 @@ export const ReactionVerse: React.FC = () => {
                 </div>
 
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
-                  <KaTeXBlock math={latexBalanced} />
+                  <KaTeXBlock math={result.equationLatex} fallback={result.balancedEquation} />
                   <div className="mt-2 text-center font-mono text-xs text-slate-500 dark:text-slate-400">
                     {result.balancedEquation}
                   </div>
@@ -238,7 +224,12 @@ export const ReactionVerse: React.FC = () => {
                     {locale === 'ta' ? rxn.tamilName : rxn.name}
                   </h2>
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
-                    <KaTeXBlock math={rxn.equationLatex} />
+                    <KaTeXBlock math={rxn.equationLatex} fallback={rxn.plainEquation} />
+                    {rxn.plainEquation && (
+                      <div className="mt-1.5 text-center font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                        {rxn.plainEquation}
+                      </div>
+                    )}
                   </div>
                   <div className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
                     <div><span className="font-semibold">Reagents:</span> {rxn.reagents}</div>

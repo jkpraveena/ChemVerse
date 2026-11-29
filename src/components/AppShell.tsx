@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Globe, Menu, Moon, Sun, X } from 'lucide-react';
 import { useApp, type AppRoute } from '../context/AppContext';
 import { t } from '../i18n/translations';
+import { FEATURES, isRouteEnabled } from '../config/features';
 import { Button } from './ui/Primitives';
 
 const TOP_NAV: Array<{ route: AppRoute; labelEn: string; labelTa: string }> = [
@@ -43,19 +44,25 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           {/* Zone 2: 5 concise single-line text nav links */}
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300">
             {TOP_NAV.map((item) => {
+              const enabled = isRouteEnabled(item.route);
               const active =
-                route === item.route ||
-                (item.route === 'chemlab360' &&
-                  ['atomlab', 'moleculex', 'reactionverse', 'chemlab360', 'chemgraph', 'chemmentor'].includes(route));
+                enabled &&
+                (route === item.route ||
+                  (item.route === 'chemlab360' &&
+                    ['atomlab', 'moleculex', 'reactionverse', 'chemlab360', 'chemgraph', 'chemmentor'].includes(route)));
               return (
                 <button
                   key={item.route}
                   type="button"
-                  onClick={() => navigate(item.route)}
-                  className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
-                    active
-                      ? 'border-indigo-700 text-slate-950 dark:border-cyan-400 dark:text-white'
-                      : 'border-transparent hover:text-slate-950 dark:hover:text-white'
+                  disabled={!enabled}
+                  title={!enabled ? 'Coming soon' : undefined}
+                  onClick={() => enabled && navigate(item.route)}
+                  className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
+                    !enabled
+                      ? 'border-transparent text-slate-400 dark:text-slate-600 cursor-not-allowed'
+                      : active
+                        ? 'border-indigo-700 text-slate-950 dark:border-cyan-400 dark:text-white cursor-pointer'
+                        : 'border-transparent hover:text-slate-950 dark:hover:text-white cursor-pointer'
                   }`}
                 >
                   {locale === 'ta' ? item.labelTa : item.labelEn}
@@ -67,7 +74,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           {/* Zone 3: 1 primary action */}
           <div className="flex items-center gap-2 shrink-0">
             {user ? (
-              <Button size="sm" variant="primary" onClick={() => navigate('workspace')}>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={!FEATURES.workspace}
+                title={!FEATURES.workspace ? 'Coming soon' : undefined}
+                onClick={() => navigate('workspace')}
+              >
                 {user.role === 'teacher'
                   ? locale === 'ta'
                     ? 'ஆசிரியர் பணிமனை'
@@ -79,7 +92,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                       : 'My Classroom'}
               </Button>
             ) : (
-              <Button size="sm" variant="primary" onClick={() => setAuthModalOpen(true)}>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={!FEATURES.auth}
+                title={!FEATURES.auth ? 'Coming soon' : undefined}
+                onClick={() => setAuthModalOpen(true)}
+              >
                 {t('signIn', locale)}
               </Button>
             )}
@@ -98,19 +117,29 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         {/* Mobile Nav Drawer */}
         {mobileMenuOpen && (
           <div className="md:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1 dark:border-slate-800 dark:bg-slate-900">
-            {TOP_NAV.map((item) => (
-              <button
-                key={item.route}
-                type="button"
-                onClick={() => {
-                  navigate(item.route);
-                  setMobileMenuOpen(false);
-                }}
-                className="block w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                {locale === 'ta' ? item.labelTa : item.labelEn}
-              </button>
-            ))}
+            {TOP_NAV.map((item) => {
+              const enabled = isRouteEnabled(item.route);
+              return (
+                <button
+                  key={item.route}
+                  type="button"
+                  disabled={!enabled}
+                  title={!enabled ? 'Coming soon' : undefined}
+                  onClick={() => {
+                    if (!enabled) return;
+                    navigate(item.route);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`block w-full rounded-lg px-3 py-2 text-left text-sm font-medium ${
+                    enabled
+                      ? 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer'
+                      : 'text-slate-400 dark:text-slate-600 cursor-not-allowed'
+                  }`}
+                >
+                  {locale === 'ta' ? item.labelTa : item.labelEn}
+                </button>
+              );
+            })}
           </div>
         )}
       </header>
@@ -120,16 +149,21 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6">
           <div className="flex items-center gap-1 overflow-x-auto py-0.5">
             {MODULE_RIBBON.map((mod) => {
-              const active = route === mod.route;
+              const enabled = isRouteEnabled(mod.route);
+              const active = enabled && route === mod.route;
               return (
                 <button
                   key={mod.route}
                   type="button"
-                  onClick={() => navigate(mod.route)}
-                  className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active
-                      ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-800 dark:text-cyan-300'
-                      : 'text-slate-600 hover:bg-white/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100'
+                  disabled={!enabled}
+                  title={!enabled ? 'Coming soon' : undefined}
+                  onClick={() => enabled && navigate(mod.route)}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    !enabled
+                      ? 'text-slate-400 dark:text-slate-600 cursor-not-allowed opacity-60'
+                      : active
+                        ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-800 dark:text-cyan-300 cursor-pointer'
+                        : 'text-slate-600 hover:bg-white/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100 cursor-pointer'
                   }`}
                 >
                   {locale === 'ta' ? mod.labelTa : mod.labelEn}
@@ -183,12 +217,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       <footer className="no-print border-t border-slate-200 bg-white py-6 text-xs text-slate-500 dark:border-slate-800 dark:bg-[#0B1120] dark:text-slate-400">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
-            ChemVerse · Tamil Nadu State Board (Samacheer Kalvi) Class 11 &amp; 12 Chemistry
+            ChemVerse · Class 11 &amp; 12 Bilingual Chemistry
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <span>Sources: TN SCERT</span>
-            <span aria-hidden="true">·</span>
-            <span>IUPAC 2021</span>
+            <span>IUPAC</span>
             <span aria-hidden="true">·</span>
             <span>NIST ASD</span>
             <span aria-hidden="true">·</span>

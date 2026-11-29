@@ -5,6 +5,7 @@
 
 import React from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { isRouteEnabled } from './config/features';
 import { AppShell } from './components/AppShell';
 import { AuthModal } from './components/AuthModal';
 import { HomeView } from './modules/HomeView';
@@ -20,6 +21,10 @@ import { ChemMentorAI } from './modules/ChemMentorAI';
 
 const ActiveRouteView: React.FC = () => {
   const { route } = useApp();
+
+  if (!isRouteEnabled(route)) {
+    return <HomeView />;
+  }
 
   switch (route) {
     case 'home':

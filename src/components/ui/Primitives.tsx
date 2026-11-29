@@ -114,25 +114,37 @@ export function SegmentedControl<T extends string>({
 
 export const KaTeXBlock: React.FC<{
   math: string;
+  fallback?: string;
   displayMode?: boolean;
   className?: string;
-}> = ({ math, displayMode = true, className = '' }) => {
-  const html = useMemo(() => {
+}> = ({ math, fallback, displayMode = true, className = '' }) => {
+  const rendered = useMemo(() => {
     try {
-      return katex.renderToString(math, {
+      const html = katex.renderToString(math, {
         displayMode,
-        throwOnError: false,
+        throwOnError: true,
         strict: false,
       });
+      return { ok: true as const, html };
     } catch {
-      return math;
+      return { ok: false as const, text: fallback ?? math };
     }
-  }, [math, displayMode]);
+  }, [math, fallback, displayMode]);
+
+  if (!rendered.ok) {
+    return (
+      <div
+        className={`overflow-x-auto text-center font-mono text-sm text-slate-900 dark:text-slate-100 ${className}`}
+      >
+        {rendered.text}
+      </div>
+    );
+  }
 
   return (
     <div
       className={`overflow-x-auto text-slate-900 dark:text-slate-100 ${className}`}
-      dangerouslySetInnerHTML={{ __html: html }}
+      dangerouslySetInnerHTML={{ __html: rendered.html }}
     />
   );
 };

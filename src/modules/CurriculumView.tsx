@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle2, Clock } from 'lucide-react';
 import { CURRICULUM_METADATA, INITIAL_CURRICULUM, type CurriculumUnit, type ModuleKey } from '../data/curriculum';
 import { useApp, type AppRoute } from '../context/AppContext';
+import { isRouteEnabled } from '../config/features';
 import { Card, KaTeXBlock, SegmentedControl } from '../components/ui/Primitives';
 
 const MODULE_LABELS: Record<ModuleKey, string> = {
@@ -212,17 +213,26 @@ export const CurriculumView: React.FC = () => {
                   {locale === 'ta' ? 'தொடர்புடைய ஆய்வகங்கள் & வினாக்கள்' : 'Linked Interactive Labs & Practice'}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {activeUnit.linkedModules.map((modKey) => (
-                    <button
-                      key={modKey}
-                      type="button"
-                      onClick={() => navigate(modKey as AppRoute, { classLevel: activeUnit.classLevel, unitId: activeUnit.id })}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 hover:border-indigo-500 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-cyan-400 dark:hover:text-cyan-300 cursor-pointer"
-                    >
-                      <span>{MODULE_LABELS[modKey]}</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  ))}
+                  {activeUnit.linkedModules.map((modKey) => {
+                    const enabled = isRouteEnabled(modKey as AppRoute);
+                    return (
+                      <button
+                        key={modKey}
+                        type="button"
+                        disabled={!enabled}
+                        title={!enabled ? 'Coming soon' : undefined}
+                        onClick={() => enabled && navigate(modKey as AppRoute, { classLevel: activeUnit.classLevel, unitId: activeUnit.id })}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium ${
+                          enabled
+                            ? 'border-slate-300 bg-white text-slate-800 hover:border-indigo-500 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-cyan-400 dark:hover:text-cyan-300 cursor-pointer'
+                            : 'border-slate-200 bg-slate-100 text-slate-400 opacity-60 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-600 cursor-not-allowed'
+                        }`}
+                      >
+                        <span>{MODULE_LABELS[modKey]}</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </Card>

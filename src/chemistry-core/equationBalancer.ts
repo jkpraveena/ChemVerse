@@ -24,6 +24,7 @@ export interface OxidationDetail {
 export interface BalancedEquationResult {
   valid: boolean;
   balancedEquation: string;
+  equationLatex: string;
   reactants: BalancedTerm[];
   products: BalancedTerm[];
   classification: ReactionClassification;
@@ -32,6 +33,55 @@ export interface BalancedEquationResult {
   steps: string[];
   oxidationStates: OxidationDetail[];
   error?: string;
+}
+
+export function formatFormulaToLatex(parsed: ParsedFormula): string {
+  if (parsed.isElectron) {
+    return 'e^{-}';
+  }
+
+  const stateMatch = parsed.raw.match(/\((aq|s|l|g)\)$/i);
+  const stateSuffix = stateMatch ? `(${stateMatch[1].toLowerCase()})` : '';
+
+  const segments = parsed.formulaWithoutCharge.split('.');
+  const formattedBody = segments
+    .map((segment, segIdx) => {
+      let rest = segment;
+      let hydratePrefix = '';
+      if (segIdx > 0) {
+        const leadingCoeff = rest.match(/^(\d+)/);
+        if (leadingCoeff) {
+          hydratePrefix = `${leadingCoeff[1]}\\,`;
+          rest = rest.slice(leadingCoeff[1].length);
+        }
+      }
+
+      const tokenized = rest.replace(/([A-Za-z()[\]]+)|(\d+)/g, (_m, textPart: string | undefined, numPart: string | undefined) => {
+        if (textPart) return `\\mathrm{${textPart}}`;
+        if (numPart) return `_{${numPart}}`;
+        return '';
+      });
+
+      return `${hydratePrefix}${tokenized}`;
+    })
+    .join('\\cdot ');
+
+  let chargeLatex = '';
+  if (parsed.charge === 1) chargeLatex = '^{+}';
+  else if (parsed.charge === -1) chargeLatex = '^{-}';
+  else if (parsed.charge > 1) chargeLatex = `^{${parsed.charge}+}`;
+  else if (parsed.charge < -1) chargeLatex = `^{${Math.abs(parsed.charge)}-}`;
+
+  return `${formattedBody}${chargeLatex}${stateSuffix}`;
+}
+
+function formatEquationSideLatex(terms: BalancedTerm[]): string {
+  return terms
+    .map((term) => {
+      const coeffPrefix = term.coefficient === 1 ? '' : `${term.coefficient}\\,`;
+      return `${coeffPrefix}${formatFormulaToLatex(term.parsed)}`;
+    })
+    .join(' + ');
 }
 
 // Exact BigInt rational arithmetic for guaranteed exact stoichiometry
@@ -301,6 +351,7 @@ export function balanceChemicalEquation(rawInput: string): BalancedEquationResul
       return {
         valid: false,
         balancedEquation: '',
+        equationLatex: '',
         reactants: [],
         products: [],
         classification: 'Balanced Transformation',
@@ -416,6 +467,7 @@ export function balanceChemicalEquation(rawInput: string): BalancedEquationResul
       terms.map((t) => (t.coefficient === 1 ? t.formula : `${t.coefficient} ${t.formula}`)).join(' + ');
 
     const balancedEquation = `${formatSide(reactants)} -> ${formatSide(products)}`;
+    const equationLatex = `${formatEquationSideLatex(reactants)} \\longrightarrow ${formatEquationSideLatex(products)}`;
 
     const oxidationStates: OxidationDetail[] = [...reactants, ...products].map((t) => ({
       formula: t.formula,
@@ -434,6 +486,7 @@ export function balanceChemicalEquation(rawInput: string): BalancedEquationResul
     return {
       valid: atomConservation.every((a) => a.balanced) && chargeConservation.balanced,
       balancedEquation,
+      equationLatex,
       reactants,
       products,
       classification,
@@ -446,6 +499,7 @@ export function balanceChemicalEquation(rawInput: string): BalancedEquationResul
     return {
       valid: false,
       balancedEquation: '',
+      equationLatex: '',
       reactants: [],
       products: [],
       classification: 'Balanced Transformation',

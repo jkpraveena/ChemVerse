@@ -30,6 +30,7 @@ import {
   type TitrantId,
 } from '../chemistry-core';
 import { useApp } from '../context/AppContext';
+import { FEATURES } from '../config/features';
 import { PlotlyChart } from '../components/PlotlyChart';
 import { Button, Card, Input, Select, SegmentedControl } from '../components/ui/Primitives';
 
@@ -131,7 +132,7 @@ export const ChemLab360: React.FC = () => {
   const handleSaveTitrationNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
-      setAuthModalOpen(true);
+      if (FEATURES.auth) setAuthModalOpen(true);
       return;
     }
     setSaveMessage(null);
@@ -611,7 +612,13 @@ export const ChemLab360: React.FC = () => {
                     <span>Digital Lab Notebook</span>
                   </div>
                   {!user && (
-                    <Button size="sm" variant="outline" onClick={() => setAuthModalOpen(true)}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!FEATURES.auth}
+                      title={!FEATURES.auth ? 'Coming soon' : undefined}
+                      onClick={() => setAuthModalOpen(true)}
+                    >
                       Sign In to Save Notes
                     </Button>
                   )}
@@ -621,13 +628,18 @@ export const ChemLab360: React.FC = () => {
                   <textarea
                     rows={2}
                     value={observationText}
+                    disabled={!FEATURES.auth}
                     onChange={(e) => setObservationText(e.target.value)}
-                    placeholder="Record your endpoint color change, buffer region pH, and normality calculation..."
-                    className="w-full rounded-lg border border-slate-300 bg-white p-3 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    placeholder={
+                      FEATURES.auth
+                        ? 'Record your endpoint color change, buffer region pH, and normality calculation...'
+                        : 'Cloud lab notebook saving will be enabled soon.'
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white p-3 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:opacity-60 disabled:cursor-not-allowed dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                   />
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-xs text-emerald-700 dark:text-emerald-400">{saveMessage}</span>
-                    <Button type="submit" size="sm">
+                    <Button type="submit" size="sm" disabled={!FEATURES.auth}>
                       Save Observation
                     </Button>
                   </div>

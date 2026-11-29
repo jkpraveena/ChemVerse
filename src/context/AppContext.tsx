@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { Locale } from '../i18n/translations';
+import { FEATURES, isRouteEnabled } from '../config/features';
 
 export type UserRole = 'student' | 'teacher' | 'admin';
 
@@ -74,7 +75,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [user, setUser] = useState<AuthUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [demoAccounts, setDemoAccounts] = useState<AuthUser[]>([]);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpenState] = useState(false);
   const [health, setHealth] = useState<HealthState>({
     geminiConfigured: false,
     storageMode: 'local-persistent',
@@ -93,7 +94,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   }, []);
 
+  const setAuthModalOpen = useCallback((open: boolean) => {
+    setAuthModalOpenState(FEATURES.auth ? open : false);
+  }, []);
+
   const navigate = useCallback((r: AppRoute, opts?: { classLevel?: 11 | 12; unitId?: string }) => {
+    if (!isRouteEnabled(r)) return;
     if (opts?.classLevel) setSelectedClass(opts.classLevel);
     if (opts?.unitId !== undefined) setSelectedUnitId(opts.unitId);
     setRoute(r);
