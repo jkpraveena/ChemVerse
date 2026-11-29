@@ -1,0 +1,6 @@
+{
+  "name": "ChemVerse — Bilingual Chemistry Learning Platform",
+  "description": "Complete bilingual (English & Tamil) Tamil Nadu Samacheer Kalvi Class 11 & 12 Chemistry learning platform with 3D molecular visualization, virtual labs, equation balancer, interactive graphs, and teacher/student workflows.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
